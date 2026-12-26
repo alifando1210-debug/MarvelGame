@@ -1,0 +1,2493 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAST DROP</title>
+  <style>
+    :root {
+      --bg-panel: rgba(12, 10, 18, 0.9);
+      --accent-gold: #facc15;
+      --accent-red: #ef4444;
+      --accent-crimson: #dc2626;
+      --accent-emerald: #22c55e;
+      --accent-cyan: #38bdf8;
+      --text-main: #f8fafc;
+      --text-dim: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #030712;
+      color: var(--text-main);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #game-wrapper {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #0f1f3d 0%, #040914 78%);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Letterbox bars untuk LAST DROP bullet-time */
+    .letterbox {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      background: #000;
+      z-index: 12;
+      pointer-events: none;
+      transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .letterbox.top { top: 0; }
+    .letterbox.bottom { bottom: 0; }
+    .letterbox.active { height: 12.5%; }
+
+    /* HUD Atas */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      pointer-events: none;
+      z-index: 14;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 215px;
+      max-width: 350px;
+      flex: 1;
+    }
+
+    .hud-right {
+      align-items: flex-end;
+    }
+
+    .bar-box {
+      background: var(--bg-panel);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 6px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.12s linear;
+      border-radius: 999px;
+    }
+
+    #hero-hp-fill { background: linear-gradient(90deg, #b91c1c, #ef4444, #facc15); }
+    #wave-hp-fill { background: linear-gradient(90deg, #dc2626, #f97316, #facc15); }
+    #boss-hp-fill { background: linear-gradient(90deg, #16a34a, #22c55e, #facc15); }
+
+    #boss-bar-box {
+      display: none;
+      width: 100%;
+      border-color: rgba(250, 204, 21, 0.65);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.3);
+    }
+    #boss-bar-box.visible {
+      display: block;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat-pill {
+      background: var(--bg-panel);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-pill span {
+      color: var(--accent-cyan);
+    }
+
+    .sound-toggle {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      z-index: 16;
+    }
+
+    /* Panel Kontrol Bawah (Navbar Arah Sudut, Kekuatan Laser, Auto-Fire & LAST DROP) */
+    #controls {
+      background: linear-gradient(180deg, rgba(18, 10, 16, 0.97), rgba(6, 5, 12, 0.99));
+      border-top: 1px solid rgba(250, 204, 21, 0.38);
+      padding: 10px 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 14px;
+      align-items: center;
+      z-index: 20;
+    }
+
+    .slider-card {
+      background: rgba(28, 15, 22, 0.85);
+      border: 1px solid rgba(250, 204, 21, 0.28);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      margin-bottom: 4px;
+      color: #fef08a;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #ef4444;
+      cursor: pointer;
+      height: 22px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.2s ease;
+      padding: 0 22px;
+      height: 54px;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(0.6);
+    }
+
+    #btn-fire {
+      background: linear-gradient(135deg, #b91c1c, #ef4444, #facc15);
+      color: #fff;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.45);
+      min-width: 148px;
+      border: 1px solid rgba(254, 240, 138, 0.45);
+    }
+
+    #btn-last-drop {
+      background: linear-gradient(135deg, #991b1b, #ef4444, #facc15);
+      color: #ffffff;
+      min-width: 152px;
+      border: 1px solid rgba(254, 240, 138, 0.65);
+      animation: pulseRed 1.8s ease-in-out infinite;
+    }
+
+    #btn-last-drop:disabled {
+      animation: none;
+      box-shadow: none;
+    }
+
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.55); transform: scale(1); }
+      50% { box-shadow: 0 0 36px rgba(248, 113, 113, 0.98); transform: scale(1.02); }
+    }
+
+    /* Overlay Judul & Akhir */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.86);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      margin: 0 0 10px;
+      font-size: clamp(36px, 6.5vw, 68px);
+      letter-spacing: 0.16em;
+      background: linear-gradient(90deg, #f8fafc, #34d399, #c084fc, #ef4444);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .overlay p {
+      max-width: 640px;
+      color: #cbd5e1;
+      line-height: 1.65;
+      margin: 0 0 24px;
+      font-size: 15px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #059669, #2563eb);
+      color: #fff;
+      padding: 14px 38px;
+      border-radius: 12px;
+      border: none;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.45);
+    }
+
+    @media (max-width: 820px) {
+      #controls {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 8px 10px;
+      }
+      .btn {
+        height: 46px;
+        font-size: 12px;
+        padding: 0 12px;
+      }
+      .hud-group {
+        min-width: 140px;
+      }
+      .sound-toggle {
+        top: auto;
+        bottom: 132px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="letterbox-top" class="letterbox top"></div>
+    <div id="letterbox-bottom" class="letterbox bottom"></div>
+
+    <button id="btn-sound" class="sound-toggle">AUDIO: ON</button>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="bar-box">
+          <div class="bar-label"><span>HP JAGOAN</span><span id="hero-hp-text">100 / 100</span></div>
+          <div class="bar-track"><div id="hero-hp-fill" class="bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="stats-row">
+          <div class="stat-pill">FASE <span id="phase-text">1/3</span></div>
+          <div class="stat-pill">LOOP <span id="loop-text">1</span></div>
+          <div class="stat-pill">SKOR <span id="score-text">0</span></div>
+        </div>
+        <div id="wave-bar-box" class="bar-box" style="width: 100%;">
+          <div class="bar-label"><span>HP GELOMBANG ROBOT</span><span id="wave-hp-text">0</span></div>
+          <div class="bar-track"><div id="wave-hp-fill" class="bar-fill"></div></div>
+        </div>
+        <div id="boss-bar-box" class="bar-box">
+          <div class="bar-label"><span>DR. DOOM &amp; TITAN (INTI DADA = CRIT)</span><span id="boss-hp-text">0</span></div>
+          <div class="bar-track"><div id="boss-hp-fill" class="bar-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+      <h1>LAST DROP</h1>
+      <p>
+        Cyclops merah-emas menghadapi <strong>Dr. Doom</strong> dan 3 fase robot berkaki (tanpa ada yang melayang).
+        Laser merah <strong>otomatis menembak</strong>—atur <strong>Sudut</strong> &amp; <strong>Kekuatan</strong> di navbar bawah.
+        Tekan <strong>LAST DROP</strong> untuk melepas kacamata, menembakkan laser raksasa, dan meledakkan planet!
+      </p>
+      <button id="btn-start" class="btn-primary">MULAI MISI</button>
+    </div>
+
+    <div id="end-overlay" class="overlay hidden">
+      <h1 id="end-title">PLANET HANCUR</h1>
+      <p id="end-subtitle">Skor Akhir: 0</p>
+      <button id="btn-retry" class="btn-primary">MAIN LAGI</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="slider-card">
+      <div class="slider-header">
+        <span>ARAH SUDUT LASER</span>
+        <span id="angle-val">18°</span>
+      </div>
+      <input id="angle-slider" type="range" min="-10" max="80" value="18" />
+    </div>
+
+    <div class="slider-card">
+      <div class="slider-header">
+        <span>KEKUATAN LASER</span>
+        <span id="power-val">45%</span>
+      </div>
+      <input id="power-slider" type="range" min="10" max="100" value="45" />
+    </div>
+
+    <button id="btn-fire" class="btn">AUTO: ON</button>
+    <button id="btn-last-drop" class="btn">LAST DROP</button>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+
+      const lbTop = document.getElementById("letterbox-top");
+      const lbBottom = document.getElementById("letterbox-bottom");
+
+      const angleSlider = document.getElementById("angle-slider");
+      const powerSlider = document.getElementById("power-slider");
+      const angleVal = document.getElementById("angle-val");
+      const powerVal = document.getElementById("power-val");
+      const btnFire = document.getElementById("btn-fire");
+      const btnLastDrop = document.getElementById("btn-last-drop");
+      const btnSound = document.getElementById("btn-sound");
+      const startOverlay = document.getElementById("start-overlay");
+      const endOverlay = document.getElementById("end-overlay");
+      const endTitle = document.getElementById("end-title");
+      const endSubtitle = document.getElementById("end-subtitle");
+      const btnStart = document.getElementById("btn-start");
+      const btnRetry = document.getElementById("btn-retry");
+
+      const heroHpFill = document.getElementById("hero-hp-fill");
+      const heroHpText = document.getElementById("hero-hp-text");
+      const waveBarBox = document.getElementById("wave-bar-box");
+      const waveHpFill = document.getElementById("wave-hp-fill");
+      const waveHpText = document.getElementById("wave-hp-text");
+      const bossBarBox = document.getElementById("boss-bar-box");
+      const bossHpFill = document.getElementById("boss-hp-fill");
+      const bossHpText = document.getElementById("boss-hp-text");
+      const phaseText = document.getElementById("phase-text");
+      const scoreText = document.getElementById("score-text");
+      const loopText = document.getElementById("loop-text");
+
+      // Web Audio API Synthesizer (100% prosedural, tanpa aset eksternal)
+      const AudioEngine = (() => {
+        let ctxAudio = null;
+        let enabled = true;
+
+        function init() {
+          try {
+            if (!ctxAudio) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) ctxAudio = new AC();
+            }
+            if (ctxAudio && ctxAudio.state === "suspended") {
+              ctxAudio.resume().catch(() => {});
+            }
+          } catch (_) {}
+        }
+
+        function playLaser(powerPct) {
+          if (!enabled || !ctxAudio) return;
+          const now = ctxAudio.currentTime;
+          const osc = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(Math.max(170, 680 - powerPct * 3.4), now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.22 + powerPct * 0.0024);
+          gain.gain.setValueAtTime(0.07 + powerPct * 0.0014, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26 + powerPct * 0.0024);
+          osc.connect(gain);
+          gain.connect(ctxAudio.destination);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        }
+
+        function playExplosion(intensity = 1) {
+          if (!enabled || !ctxAudio) return;
+          const now = ctxAudio.currentTime;
+          const dur = Math.min(1.5, 0.35 + intensity * 0.36);
+          const bufferSize = Math.floor(ctxAudio.sampleRate * dur);
+          const buffer = ctxAudio.createBuffer(1, bufferSize, ctxAudio.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.65);
+          }
+          const noise = ctxAudio.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctxAudio.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(700 * intensity, now);
+          filter.frequency.exponentialRampToValueAtTime(70, now + dur);
+          const gain = ctxAudio.createGain();
+          gain.gain.setValueAtTime(Math.min(0.45, 0.22 * intensity), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctxAudio.destination);
+          noise.start(now);
+        }
+
+        function playBeep(freq = 520, dur = 0.14) {
+          if (!enabled || !ctxAudio) return;
+          const now = ctxAudio.currentTime;
+          const osc = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctxAudio.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        }
+
+        function playLastDropRoar() {
+          if (!enabled || !ctxAudio) return;
+          const now = ctxAudio.currentTime;
+          const osc = ctxAudio.createOscillator();
+          const osc2 = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = "sawtooth";
+          osc2.type = "sine";
+          osc.frequency.setValueAtTime(125, now);
+          osc.frequency.exponentialRampToValueAtTime(32, now + 2.6);
+          osc2.frequency.setValueAtTime(250, now);
+          osc2.frequency.exponentialRampToValueAtTime(56, now + 2.6);
+          gain.gain.setValueAtTime(0.02, now);
+          gain.gain.linearRampToValueAtTime(0.35, now + 0.45);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 2.8);
+          osc.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctxAudio.destination);
+          osc.start(now);
+          osc2.start(now);
+          osc.stop(now + 2.9);
+          osc2.stop(now + 2.9);
+        }
+
+        return {
+          init,
+          playLaser,
+          playExplosion,
+          playBeep,
+          playLastDropRoar,
+          toggle() {
+            enabled = !enabled;
+            return enabled;
+          }
+        };
+      })();
+
+      // Ukuran Canvas & Parallax
+      let width = 1280;
+      let height = 720;
+      let groundY = 590;
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(640, rect.width);
+        height = Math.max(360, rect.height);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        groundY = height * 0.84;
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Lapisan Parallax: Bintang, Kota Jauh, Reruntuhan Tengah, Kabut, Hujan & Bara
+      const stars = Array.from({ length: 120 }, () => ({
+        x: Math.random(),
+        y: Math.random() * 0.62,
+        r: 0.7 + Math.random() * 1.9,
+        twinkle: Math.random() * Math.PI * 2
+      }));
+
+      function buildCityLayer(count, minH, maxH, minW, maxW, baseRGB, neonChance) {
+        return Array.from({ length: count }, (_, i) => {
+          const w = minW + Math.random() * (maxW - minW);
+          const h = minH + Math.random() * (maxH - minH);
+          const x = (i / Math.max(1, count - 1)) * 1.08 - 0.04;
+          const brokenSlope = (Math.random() - 0.5) * 34;
+          const windows = [];
+          for (let wy = 18; wy < h - 22; wy += 20) {
+            for (let wx = 10; wx < w - 14; wx += 15) {
+              if (Math.random() < neonChance) {
+                windows.push({
+                  wx,
+                  wy,
+                  color: Math.random() < 0.6 ? "#38bdf8" : "#10b981"
+                });
+              }
+            }
+          }
+          return { x, w, h, brokenSlope, windows, baseRGB };
+        });
+      }
+
+      const farCity = buildCityLayer(20, 140, 320, 56, 105, [11, 24, 52], 0.16);
+      const midRuins = buildCityLayer(14, 80, 210, 62, 118, [18, 30, 54], 0.24);
+
+      // Kawah & celah magma di permukaan planet sekarat (bukan sci-fi)
+      const planetCraters = Array.from({ length: 11 }, () => ({
+        x: Math.random(),
+        rx: 34 + Math.random() * 82,
+        ry: 7 + Math.random() * 13,
+        fissure: Math.random() < 0.72
+      }));
+
+      // Meteor jatuh di langit planet yang mau hancur
+      const meteors = Array.from({ length: 6 }, () => ({
+        x: Math.random() * 1400,
+        y: Math.random() * 320,
+        len: 36 + Math.random() * 58,
+        speed: 190 + Math.random() * 210
+      }));
+
+      const smokePuffs = Array.from({ length: 18 }, () => ({
+        x: Math.random() * 1400,
+        y: Math.random() * 420,
+        r: 40 + Math.random() * 90,
+        speed: 8 + Math.random() * 14,
+        alpha: 0.04 + Math.random() * 0.07
+      }));
+
+      const rainDrops = Array.from({ length: 85 }, () => ({
+        x: Math.random() * 1400,
+        y: Math.random() * 800,
+        len: 12 + Math.random() * 18,
+        speed: 480 + Math.random() * 260
+      }));
+
+      const embers = Array.from({ length: 28 }, () => ({
+        x: Math.random() * 1400,
+        y: Math.random() * 720,
+        r: 1.5 + Math.random() * 2.6,
+        vy: 28 + Math.random() * 46,
+        drift: (Math.random() - 0.5) * 18,
+        phase: Math.random() * Math.PI * 2
+      }));
+
+      // Game State
+      const state = {
+        running: false,
+        ended: false,
+        autoFire: true,
+        time: 0,
+        score: 0,
+        phase: 1,
+        loopCount: 1,
+        phaseMaxHp: 1,
+        phaseBannerTimer: 0,
+        phaseBannerText: "",
+        shake: 0,
+        cooldown: 0,
+        hero: {
+          x: 135,
+          hp: 100,
+          maxHp: 100,
+          recoil: 0,
+          flinch: 0,
+          muzzleFlash: 0,
+          hitFlash: 0,
+          visorOff: 0,
+          handLift: 0,
+          eyeBurst: 0,
+          scarf: Array.from({ length: 8 }, (_, i) => ({ x: 127 - i * 10, y: 508 }))
+        },
+        doom: {
+          x: 1080,
+          y: 590,
+          hp: 260,
+          maxHp: 260,
+          alive: true,
+          walkPhase: 0,
+          hitFlash: 0
+        },
+        vektor: {
+          x: 1080,
+          y: 190,
+          baseY: 190,
+          alive: false,
+          dropOffset: 0
+        },
+        robots: [],
+        lasers: [],
+        beamTickTimer: 0,
+        beamSoundTimer: 0,
+        enemyShots: [],
+        particles: [],
+        cracks: [],
+        lastDropUsed: false,
+        lastDropActive: false,
+        lastDropTimer: 0,
+        lastDropStage: "none",
+        lastDropCountdown: 5,
+        lastCountdownBeeped: 6,
+        whiteoutAlpha: 0,
+        redSkyAlpha: 0,
+        lastDt: 0,
+        camera: { zoom: 1, targetZoom: 1, focusX: 640, focusY: 360 }
+      };
+
+      function getAngleDeg() {
+        return Number(angleSlider.value);
+      }
+
+      function getPowerPct() {
+        return Number(powerSlider.value);
+      }
+
+      function syncAutoFireButton() {
+        btnFire.textContent = state.autoFire ? "AUTO: ON" : "AUTO: OFF";
+      }
+
+      function spawnPhaseRobots(phase) {
+        state.robots = [];
+        const baseX = width * 0.96;
+        const hpScale = 1 + (state.loopCount - 1) * 0.35;
+        const speedScale = 1 + Math.min(0.65, (state.loopCount - 1) * 0.08);
+
+        if (phase === 1) {
+          const count = Math.min(14, 8 + (state.loopCount - 1) * 2);
+          for (let i = 0; i < count; i++) {
+            const hp = Math.round(34 * hpScale);
+            state.robots.push({
+              type: 1,
+              x: baseX + i * 110 + Math.random() * 24,
+              y: groundY,
+              targetY: groundY,
+              w: 78,
+              h: 138,
+              hp,
+              maxHp: hp,
+              speed: (58 + Math.random() * 16) * speedScale,
+              walkPhase: Math.random() * Math.PI * 2,
+              fireTimer: 999,
+              hitFlash: 0
+            });
+          }
+          waveBarBox.style.display = "block";
+          bossBarBox.classList.remove("visible");
+        } else if (phase === 2) {
+          const count = Math.min(9, 5 + (state.loopCount - 1));
+          for (let i = 0; i < count; i++) {
+            const hp = Math.round(105 * hpScale);
+            state.robots.push({
+              type: 2,
+              x: baseX + i * 215,
+              y: groundY,
+              targetY: groundY,
+              w: 132,
+              h: 222,
+              hp,
+              maxHp: hp,
+              speed: (32 + Math.random() * 8) * speedScale,
+              walkPhase: Math.random() * Math.PI * 2,
+              fireTimer: 2.0 + i * 0.9,
+              hitFlash: 0
+            });
+          }
+          waveBarBox.style.display = "block";
+          bossBarBox.classList.remove("visible");
+        } else {
+          const bossHp = Math.round(520 * hpScale);
+          state.robots.push({
+            type: 3,
+            x: width * 0.72,
+            y: -520,
+            targetY: groundY,
+            w: 315,
+            h: 495,
+            hp: bossHp,
+            maxHp: bossHp,
+            speed: 13 * speedScale,
+            walkPhase: 0,
+            fireTimer: 2.4,
+            hitFlash: 0
+          });
+          if (!state.doom.alive) {
+            state.doom.alive = true;
+            state.doom.maxHp = Math.round(260 * hpScale);
+            state.doom.hp = state.doom.maxHp;
+            state.doom.x = width * 0.89;
+          }
+          waveBarBox.style.display = "none";
+          bossBarBox.classList.add("visible");
+        }
+
+        state.phaseMaxHp = state.robots.reduce((sum, r) => sum + r.maxHp, 0) || 1;
+        state.phaseBannerText = state.loopCount > 1 ? `FASE ${phase} • L${state.loopCount}` : `FASE ${phase}`;
+        state.phaseBannerTimer = 2.3;
+        phaseText.textContent = `${phase}/3`;
+        if (loopText) loopText.textContent = `${state.loopCount}`;
+
+        if (phase === 3) {
+          state.shake = 28;
+          AudioEngine.playExplosion(1.7);
+        } else {
+          AudioEngine.playBeep(phase === 2 ? 640 : 480, 0.22);
+        }
+      }
+
+      function spawnExplosion(x, y, count = 24, palette = ["#ef4444", "#f97316", "#facc15", "#ffffff"]) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 65 + Math.random() * 340;
+          const isDebris = Math.random() < 0.36;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 75,
+            size: isDebris ? 4 + Math.random() * 7 : 2 + Math.random() * 4.5,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            life: 0.45 + Math.random() * 0.75,
+            maxLife: 1.2,
+            gravity: isDebris ? 560 : 210,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 14,
+            debris: isDebris
+          });
+        }
+      }
+
+      function fireLaser() {
+        if (!state.running || state.ended || state.lastDropActive) return;
+        AudioEngine.init();
+
+        const power = getPowerPct();
+        const rad = (getAngleDeg() * Math.PI) / 180;
+        const originX = state.hero.x + 22;
+        const originY = groundY - 99;
+        const length = Math.hypot(width, height) * 1.15;
+        const endX = originX + Math.cos(rad) * length;
+        const endY = originY - Math.sin(rad) * length;
+
+        const thickness = 3.5 + (power / 100) * 18;
+        const dps = 42 + (power / 100) * 255;
+
+        // Pertahankan 1 berkas laser kontinu tanpa jeda putus-putus
+        const activeBeam = state.lasers[0];
+        if (activeBeam) {
+          activeBeam.x1 = originX;
+          activeBeam.y1 = originY;
+          activeBeam.x2 = endX;
+          activeBeam.y2 = endY;
+          activeBeam.thickness = thickness;
+          activeBeam.life = 0.25;
+          activeBeam.maxLife = 0.25;
+          activeBeam.power = power;
+        } else {
+          state.lasers.push({
+            x1: originX,
+            y1: originY,
+            x2: endX,
+            y2: endY,
+            thickness,
+            life: 0.25,
+            maxLife: 0.25,
+            power
+          });
+        }
+
+        state.hero.recoil = Math.max(state.hero.recoil, 4 + power * 0.03);
+        state.hero.muzzleFlash = 1;
+        state.shake = Math.max(state.shake, 1.5 + power * 0.045);
+
+        if (state.beamSoundTimer <= 0) {
+          state.beamSoundTimer = 0.28;
+          AudioEngine.playLaser(power);
+        }
+
+        if (state.beamTickTimer > 0) return;
+        const tickDt = 0.09;
+        state.beamTickTimer = tickDt;
+        const damage = dps * tickDt;
+
+        const dx = endX - originX;
+        const dy = endY - originY;
+
+        for (let i = state.robots.length - 1; i >= 0; i--) {
+          const r = state.robots[i];
+          const rCenterY = r.y - r.h * 0.52;
+          const rHalfW = r.w * 0.58;
+          const rHalfH = r.h * 0.56;
+
+          let hit = false;
+          let weakspotHit = false;
+          for (let t = 0.05; t <= 1; t += 0.015) {
+            const px = originX + dx * t;
+            const py = originY + dy * t;
+            if (Math.abs(px - r.x) <= rHalfW && Math.abs(py - rCenterY) <= rHalfH) {
+              hit = true;
+              if (r.type === 3) {
+                const coreDist = Math.hypot(px - r.x, py - (r.y - r.h * 0.58));
+                if (coreDist < 26) weakspotHit = true;
+              }
+              break;
+            }
+          }
+
+          if (hit) {
+            const mult = weakspotHit ? 2.2 : (r.type === 2 ? 0.85 : 1.0);
+            r.hp -= damage * mult;
+            r.hitFlash = 0.14;
+            spawnExplosion(r.x, rCenterY, weakspotHit ? 6 : 3, weakspotHit ? ["#38bdf8", "#e0f2fe", "#facc15"] : ["#ef4444", "#facc15", "#f97316"]);
+
+            if (r.hp <= 0) {
+              const pts = r.type === 1 ? 150 : r.type === 2 ? 320 : 1400;
+              state.score += pts + (weakspotHit ? 450 : 0);
+              spawnExplosion(r.x, rCenterY, r.type === 3 ? 65 : 28, r.type === 3 ? ["#f8fafc", "#38bdf8", "#ef4444"] : ["#ef4444", "#facc15", "#4ade80"]);
+              AudioEngine.playExplosion(r.type === 3 ? 1.9 : 1.1);
+              state.robots.splice(i, 1);
+            }
+          }
+        }
+
+        if (state.doom.alive) {
+          for (let t = 0.1; t <= 1; t += 0.02) {
+            const px = originX + dx * t;
+            const py = originY + dy * t;
+            if (Math.abs(px - state.doom.x) <= 36 && Math.abs(py - (groundY - 62)) <= 64) {
+              state.doom.hp -= damage * 0.45;
+              state.doom.hitFlash = 0.12;
+              spawnExplosion(state.doom.x, groundY - 62, 3, ["#22c55e", "#facc15", "#ef4444"]);
+              if (state.doom.hp <= 0) {
+                state.doom.alive = false;
+                state.score += 2000;
+                spawnExplosion(state.doom.x, groundY - 58, 52, ["#22c55e", "#ef4444", "#facc15"]);
+                AudioEngine.playExplosion(1.8);
+              }
+              break;
+            }
+          }
+        }
+      }
+
+      function triggerLastDrop() {
+        if (!state.running || state.ended || state.lastDropUsed || state.lastDropActive) return;
+        AudioEngine.init();
+        state.lastDropUsed = true;
+        state.lastDropActive = true;
+        state.lastDropTimer = 0;
+        state.lastDropStage = "zoom_in";
+        state.lastCountdownBeeped = 6;
+        btnLastDrop.disabled = true;
+        btnFire.disabled = true;
+        lbTop.classList.add("active");
+        lbBottom.classList.add("active");
+        AudioEngine.playBeep(360, 0.25);
+      }
+
+      function resetGame() {
+        state.running = true;
+        state.ended = false;
+        state.autoFire = true;
+        syncAutoFireButton();
+        state.score = 0;
+        state.phase = 1;
+        state.loopCount = 1;
+        state.cooldown = 0;
+        state.shake = 0;
+        state.lasers = [];
+        state.enemyShots = [];
+        state.particles = [];
+        state.cracks = [];
+
+        state.hero.x = Math.max(110, width * 0.12);
+        state.hero.hp = 100;
+        state.hero.maxHp = 100;
+        state.hero.recoil = 0;
+        state.hero.flinch = 0;
+        state.hero.muzzleFlash = 0;
+        state.hero.hitFlash = 0;
+        state.hero.visorOff = 0;
+        state.hero.handLift = 0;
+        state.hero.eyeBurst = 0;
+
+        state.doom.alive = true;
+        state.doom.hp = 260;
+        state.doom.maxHp = 260;
+        state.doom.x = width * 0.89;
+        state.doom.y = groundY;
+        state.doom.walkPhase = 0;
+        state.doom.hitFlash = 0;
+
+        state.lastDropUsed = false;
+        state.lastDropActive = false;
+        state.lastDropTimer = 0;
+        state.lastDropStage = "none";
+        state.lastDropCountdown = 5;
+        state.lastCountdownBeeped = 6;
+        state.whiteoutAlpha = 0;
+        state.redSkyAlpha = 0;
+        state.camera.zoom = 1;
+        state.camera.targetZoom = 1;
+        state.camera.focusX = width * 0.5;
+        state.camera.focusY = height * 0.5;
+
+        lbTop.classList.remove("active");
+        lbBottom.classList.remove("active");
+        btnLastDrop.disabled = false;
+        btnFire.disabled = false;
+        endOverlay.classList.add("hidden");
+        startOverlay.classList.add("hidden");
+
+        spawnPhaseRobots(1);
+        updateHUD();
+      }
+
+      angleSlider.addEventListener("input", () => {
+        angleVal.textContent = `${getAngleDeg()}°`;
+      });
+
+      powerSlider.addEventListener("input", () => {
+        powerVal.textContent = `${getPowerPct()}%`;
+      });
+
+      btnSound.addEventListener("click", () => {
+        AudioEngine.init();
+        const on = AudioEngine.toggle();
+        btnSound.textContent = `AUDIO: ${on ? "ON" : "OFF"}`;
+      });
+
+      btnFire.addEventListener("click", () => {
+        AudioEngine.init();
+        if (!state.running || state.ended || state.lastDropActive) return;
+        state.autoFire = !state.autoFire;
+        syncAutoFireButton();
+        if (state.autoFire) fireLaser();
+      });
+
+      btnLastDrop.addEventListener("click", triggerLastDrop);
+      btnStart.addEventListener("click", resetGame);
+      btnRetry.addEventListener("click", resetGame);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          state.spaceHeld = true;
+          fireLaser();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          state.spaceHeld = false;
+        }
+      });
+
+      // Parallax Background, Kabut Volumetrik, Hujan, Bara & Pantulan Aspal Basah
+      function drawParallaxBackground() {
+        const dt = state.lastDt || 0;
+
+        // Matahari/planet raksasa retak di cakrawala
+        const shiftFactor = (state.camera.focusX - width * 0.5) * -0.04;
+        const planetX = width * 0.68 + shiftFactor * 0.25;
+        const planetY = height * 0.31;
+        const planetR = Math.min(width, height) * 0.165;
+
+        ctx.save();
+        const pGrad = ctx.createRadialGradient(planetX - planetR * 0.25, planetY - planetR * 0.25, planetR * 0.1, planetX, planetY, planetR);
+        pGrad.addColorStop(0, "#fde047");
+        pGrad.addColorStop(0.42, "#ea580c");
+        pGrad.addColorStop(0.85, "#7f1d1d");
+        pGrad.addColorStop(1, "#1c080a");
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.arc(planetX, planetY, planetR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Garis retak magma pada planet sekarat
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(planetX - planetR * 0.65, planetY - planetR * 0.18);
+        ctx.lineTo(planetX - planetR * 0.12, planetY + planetR * 0.08);
+        ctx.lineTo(planetX + planetR * 0.38, planetY - planetR * 0.24);
+        ctx.moveTo(planetX - planetR * 0.12, planetY + planetR * 0.08);
+        ctx.lineTo(planetX + planetR * 0.22, planetY + planetR * 0.62);
+        ctx.stroke();
+        ctx.restore();
+
+        // Meteor berapi di langit
+        ctx.save();
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.75)";
+        ctx.lineWidth = 2.5;
+        for (const m of meteors) {
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(m.x + m.len * 0.68, m.y - m.len * 0.42);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Horizon rim glow magma planet
+        const horizonGlow = ctx.createLinearGradient(0, groundY - 120, 0, groundY + 14);
+        horizonGlow.addColorStop(0, "rgba(234, 88, 12, 0)");
+        horizonGlow.addColorStop(0.75, "rgba(239, 68, 68, 0.32)");
+        horizonGlow.addColorStop(1, "rgba(251, 146, 60, 0.14)");
+        ctx.fillStyle = horizonGlow;
+        ctx.fillRect(-260, groundY - 120, width + 520, 134);
+
+        for (const s of stars) {
+          const alpha = 0.2 + 0.45 * Math.abs(Math.sin(state.time * 1.6 + s.twinkle));
+          ctx.fillStyle = `rgba(254, 215, 170, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Siluet tebing & reruntuhan kuno (tanpa lampu neon sci-fi)
+        const drawBuildings = (list, parallaxShift) => {
+          for (const b of list) {
+            const bx = b.x * width + parallaxShift;
+            const by = groundY - b.h * 0.62;
+            const grad = ctx.createLinearGradient(bx, by, bx, groundY);
+            grad.addColorStop(0, "#241114");
+            grad.addColorStop(1, "#090507");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(bx, groundY);
+            ctx.lineTo(bx, by + Math.max(0, b.brokenSlope));
+            ctx.lineTo(bx + b.w * 0.52, by);
+            ctx.lineTo(bx + b.w, by + Math.max(0, -b.brokenSlope));
+            ctx.lineTo(bx + b.w, groundY);
+            ctx.closePath();
+            ctx.fill();
+          }
+        };
+
+        drawBuildings(farCity, shiftFactor * 0.45);
+        drawBuildings(midRuins, shiftFactor * 1.2);
+
+        // Kabut abu & asap vulkanik
+        for (const p of smokePuffs) {
+          const grad = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.r);
+          grad.addColorStop(0, `rgba(68, 42, 46, ${p.alpha * 1.6})`);
+          grad.addColorStop(1, "rgba(68, 42, 46, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Permukaan planet sekarat (kerak magma retak & kelengkungan horizon)
+        const groundGrad = ctx.createLinearGradient(0, groundY, 0, height + 140);
+        groundGrad.addColorStop(0, "#3b1312");
+        groundGrad.addColorStop(0.24, "#1a0a0d");
+        groundGrad.addColorStop(1, "#050204");
+        ctx.fillStyle = groundGrad;
+        ctx.beginPath();
+        ctx.moveTo(-260, groundY + 12);
+        ctx.quadraticCurveTo(width * 0.5, groundY - 16, width + 260, groundY + 12);
+        ctx.lineTo(width + 260, height + 260);
+        ctx.lineTo(-260, height + 260);
+        ctx.closePath();
+        ctx.fill();
+
+        // Kawah & celah magma menyala di planet yang mau hancur
+        for (const c of planetCraters) {
+          const cx = c.x * width + shiftFactor * 0.8;
+          const cy = groundY + 24 + (c.rx % 34);
+          ctx.fillStyle = "rgba(10, 4, 6, 0.82)";
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, c.rx, c.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (c.fissure) {
+            ctx.save();
+            ctx.shadowColor = "#f97316";
+            ctx.shadowBlur = 10;
+            ctx.strokeStyle = "#fb923c";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(cx - c.rx * 0.72, cy);
+            ctx.lineTo(cx - c.rx * 0.1, cy - 3);
+            ctx.lineTo(cx + c.rx * 0.74, cy + 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Pantulan cahaya di permukaan planet (merah X-Men di kiri, plasma/neon di kanan)
+        const wetGrad = ctx.createLinearGradient(0, groundY, 0, height);
+        wetGrad.addColorStop(0, "rgba(239, 68, 68, 0.12)");
+        wetGrad.addColorStop(1, "rgba(2, 6, 23, 0.86)");
+        ctx.fillStyle = wetGrad;
+        ctx.fillRect(-260, groundY, width + 520, height - groundY + 140);
+
+        const heroRefl = ctx.createRadialGradient(state.hero.x, groundY + 18, 6, state.hero.x, groundY + 26, 130);
+        heroRefl.addColorStop(0, "rgba(220, 38, 38, 0.34)");
+        heroRefl.addColorStop(0.55, "rgba(192, 132, 252, 0.14)");
+        heroRefl.addColorStop(1, "rgba(220, 38, 38, 0)");
+        ctx.fillStyle = heroRefl;
+        ctx.fillRect(state.hero.x - 140, groundY, 280, 95);
+
+        // Kabut volumetrik tipis di atas cakrawala
+        const hazeGrad = ctx.createLinearGradient(0, groundY - 120, 0, groundY + 10);
+        hazeGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+        hazeGrad.addColorStop(1, "rgba(148, 163, 184, 0.11)");
+        ctx.fillStyle = hazeGrad;
+        ctx.fillRect(-260, groundY - 120, width + 520, 130);
+
+        for (const c of state.cracks) {
+          ctx.save();
+          ctx.shadowColor = "#f97316";
+          ctx.shadowBlur = 14;
+          ctx.strokeStyle = "#fb923c";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(c.x, groundY);
+          ctx.lineTo(c.x + c.dx1, groundY + 24);
+          ctx.lineTo(c.x + c.dx2, groundY + 62);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawAtmosphereFX() {
+        // Hujan miring
+        ctx.save();
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.25)";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (const d of rainDrops) {
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - d.len * 0.26, d.y + d.len);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Bara api naik
+        for (const e of embers) {
+          const glow = 0.4 + 0.6 * Math.sin(state.time * 4 + e.phase);
+          ctx.fillStyle = `rgba(251, 146, 60, ${glow * 0.75})`;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawAimGuide() {
+        if (!state.running || state.ended || state.lastDropActive) return;
+        const rad = (getAngleDeg() * Math.PI) / 180;
+        const ox = state.hero.x + 22;
+        const oy = groundY - 99;
+        const len = 140 + getPowerPct() * 2.3;
+
+        ctx.save();
+        ctx.setLineDash([11, 8]);
+        ctx.lineDashOffset = -state.time * 54;
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${0.45 + getPowerPct() * 0.005})`;
+        ctx.lineWidth = 1.8 + (getPowerPct() / 100) * 3.8;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(rad) * len, oy - Math.sin(rad) * len);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Cyclops X-Men warna MERAH & KUNING (emas), rambut perak pendek, syal putih berkibar
+      function updateScarf(dt, windBoost = 0.4) {
+        const scarf = state.hero.scarf;
+        if (!scarf || !scarf.length) return;
+        scarf[0].x = state.hero.x - 8;
+        scarf[0].y = groundY - 82;
+        const segLen = 10.5;
+        for (let i = 1; i < scarf.length; i++) {
+          const prev = scarf[i - 1];
+          const cur = scarf[i];
+          const wave = Math.sin(state.time * 12 - i * 0.65) * (6 + windBoost * 9);
+          cur.x -= (26 + windBoost * 55) * dt;
+          cur.y += wave * dt;
+          const dx = cur.x - prev.x;
+          const dy = cur.y - prev.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          cur.x = prev.x + (dx / dist) * segLen;
+          cur.y = prev.y + (dy / dist) * segLen;
+        }
+      }
+
+      function drawHero() {
+        const h = state.hero;
+        const x = h.x - h.recoil - h.flinch;
+        const y = groundY;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Cahaya dinamis di sekitar tubuh jagoan (merah X-Men + plasma ungu)
+        const aura = ctx.createRadialGradient(0, -68, 8, 0, -68, 92);
+        aura.addColorStop(0, `rgba(239, 68, 68, ${0.22 + h.eyeBurst * 0.25})`);
+        aura.addColorStop(0.6, `rgba(192, 132, 252, ${0.1 + h.eyeBurst * 0.25})`);
+        aura.addColorStop(1, "rgba(239, 68, 68, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, -68, 92, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bayangan tanah
+        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 38, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kaki berzirah merah terang + pelindung paha & bot taktis
+        const breath = Math.sin(state.time * 4.2) * (state.lastDropActive ? 2.4 : 1.3);
+        const stanceLean = state.lastDropActive ? h.handLift * 0.08 - h.eyeBurst * 0.06 : 0;
+        ctx.rotate(stanceLean);
+
+        // Helper menggambar tungkai berotot/berzirah (bukan stickman)
+        const drawArmoredLeg = (hipX, hipY, footX, footY, thighW, calfW, baseColor, darkColor) => {
+          const midX = (hipX + footX) * 0.5 + (footX > hipX ? 4 : -4);
+          const midY = (hipY + footY) * 0.5;
+          const g = ctx.createLinearGradient(hipX - thighW, hipY, footX + calfW, footY);
+          g.addColorStop(0, h.hitFlash > 0 ? "#ffffff" : baseColor);
+          g.addColorStop(1, darkColor);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(hipX - thighW, hipY);
+          ctx.lineTo(hipX + thighW, hipY);
+          ctx.lineTo(midX + calfW * 1.15, midY);
+          ctx.lineTo(footX + calfW, footY);
+          ctx.lineTo(footX - calfW * 1.1, footY);
+          ctx.lineTo(midX - calfW * 1.15, midY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Knee guard kuning X-Men
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.ellipse(midX, midY - 2, 6.5, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Boot taktis
+          ctx.fillStyle = "#7f1d1d";
+          ctx.beginPath();
+          ctx.roundRect(footX - calfW - 2, footY - 12, calfW * 2.4, 13, 4);
+          ctx.fill();
+        };
+
+        drawArmoredLeg(-11, -44, -19, 0, 11.5, 9.5, "#ff6b6b", "#991b1b");
+        drawArmoredLeg(11, -44, 19, 0, 11.5, 9.5, "#ef4444", "#7f1d1d");
+
+        // Torso zirah merah terang X-Men dengan kontur otot dada & perut realistis
+        const torsoGrad = ctx.createLinearGradient(-26, -92 + breath, 26, -40);
+        torsoGrad.addColorStop(0, h.hitFlash > 0 ? "#ffffff" : "#ff6b6b");
+        torsoGrad.addColorStop(0.42, h.hitFlash > 0 ? "#f1f5f9" : "#ef4444");
+        torsoGrad.addColorStop(1, "#b91c1c");
+        ctx.fillStyle = torsoGrad;
+        ctx.beginPath();
+        ctx.moveTo(-25, -88 + breath);
+        ctx.quadraticCurveTo(0, -94 + breath, 25, -88 + breath);
+        ctx.lineTo(17, -41);
+        ctx.lineTo(-17, -41);
+        ctx.closePath();
+        ctx.fill();
+
+        // Garis definisi otot dada (pectorals) & core
+        ctx.strokeStyle = "rgba(127, 29, 29, 0.55)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(-7, -73 + breath, 8.5, 0.15 * Math.PI, 0.9 * Math.PI);
+        ctx.moveTo(0, -76 + breath);
+        ctx.lineTo(0, -52);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(7, -73 + breath, 8.5, 0.1 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // Specular rim highlight di sisi zirah
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.52)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-24, -87 + breath);
+        ctx.lineTo(-16, -42);
+        ctx.stroke();
+
+        // X-harness kuning terang di dada
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(-17, -83);
+        ctx.lineTo(13, -44);
+        ctx.moveTo(17, -83);
+        ctx.lineTo(-13, -44);
+        ctx.stroke();
+
+        // Emblem X kuning terang di tengah dada
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(0, -64, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Garis bahu & "fins" ikonik Cyclops pada cowl kepala
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(-11, -108);
+        ctx.lineTo(-22, -118);
+        ctx.lineTo(-6, -113);
+        ctx.closePath();
+        ctx.fill();
+
+        // Strap X-harness & detail siluet klasik X-Men Cyclops
+        ctx.strokeStyle = "#fef9c3";
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(-16, -82);
+        ctx.lineTo(14, -49);
+        ctx.moveTo(16, -82);
+        ctx.lineTo(-14, -49);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-14, -78, 28, 34);
+
+        // Utility belt + gesper kuning terang + pouch kuning
+        ctx.fillStyle = "#eab308";
+        ctx.fillRect(-16, -49, 32, 9);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(-6, -50, 12, 11);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-14, -48, 6, 7);
+        ctx.fillRect(8, -48, 6, 7);
+
+        // Shoulder pauldrons merah terang + aksen kuning cerah
+        const pauldronGrad = ctx.createLinearGradient(-26, -88, 26, -72);
+        pauldronGrad.addColorStop(0, "#ff4d4d");
+        pauldronGrad.addColorStop(1, "#dc2626");
+        ctx.fillStyle = pauldronGrad;
+        ctx.beginPath();
+        ctx.ellipse(-18, -81, 11, 7.5, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(18, -81, 11, 7.5, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.9;
+        ctx.stroke();
+
+        // Kepala & cowl merah terang X-Men
+        ctx.fillStyle = h.hitFlash > 0 ? "#ffffff" : "#f5c29b";
+        ctx.beginPath();
+        ctx.arc(2, -99, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cowl / penutup kepala merah terang taktis
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(1, -99, 14.3, Math.PI * 0.42, Math.PI * 1.48);
+        ctx.lineTo(-4, -104);
+        ctx.closePath();
+        ctx.fill();
+
+        const hairWave = Math.sin(state.time * 18) * (state.lastDropActive ? 11 : 2.6);
+        const hairGrad = ctx.createLinearGradient(-22, -128, 22, -92);
+        hairGrad.addColorStop(0, "#05070d");
+        hairGrad.addColorStop(0.55, "#111827");
+        hairGrad.addColorStop(1, "#334155");
+        ctx.fillStyle = hairGrad;
+
+        // Mahkota rambut hitam berlapis + helai belakang berkibar
+        ctx.beginPath();
+        ctx.moveTo(-24 - hairWave * 0.65, -101);
+        ctx.quadraticCurveTo(-26 - hairWave * 0.4, -118, -14, -125);
+        ctx.quadraticCurveTo(-1, -131, 11, -123);
+        ctx.quadraticCurveTo(21, -116, 22, -104);
+        ctx.lineTo(14, -105);
+        ctx.lineTo(8, -112);
+        ctx.lineTo(-2, -108);
+        ctx.lineTo(-12, -104);
+        ctx.closePath();
+        ctx.fill();
+
+        // Poni & jambul hitam tajam khas X-Men di dahi/samping
+        ctx.strokeStyle = "#090d16";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-12, -114);
+        ctx.lineTo(-22 - hairWave * 0.5, -109);
+        ctx.moveTo(-4, -121);
+        ctx.lineTo(-11, -110);
+        ctx.moveTo(6, -119);
+        ctx.lineTo(13, -108);
+        ctx.stroke();
+
+        // Rim highlight tipis agar rambut hitam tidak tenggelam di latar gelap
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-18, -116);
+        ctx.quadraticCurveTo(-2, -128, 15, -115);
+        ctx.stroke();
+
+        // Plasma mata hitam kecil & tajam (saat visor dilepas) + kanal ruby-quartz
+        if (h.visorOff >= 0.35) {
+          const eyeAlpha = Math.min(1, (h.visorOff - 0.35) / 0.45);
+          ctx.save();
+          ctx.globalAlpha = eyeAlpha;
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 18 + h.eyeBurst * 22;
+
+          // Iris & pupil tajam + kilau cahaya ruby-quartz
+          for (const ex of [6.5, 15.5]) {
+            ctx.fillStyle = "#fff1f2";
+            ctx.beginPath();
+            ctx.ellipse(ex, -99, 4.1, 2.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const irisGrad = ctx.createRadialGradient(ex, -99, 0.4, ex, -99, 3.6);
+            irisGrad.addColorStop(0, "#ffffff");
+            irisGrad.addColorStop(0.45, "#ff2a55");
+            irisGrad.addColorStop(1, "#7f1d1d");
+            ctx.fillStyle = irisGrad;
+            ctx.beginPath();
+            ctx.ellipse(ex, -99, 3.2, 2.3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#090d16";
+            ctx.beginPath();
+            ctx.arc(ex + 0.6, -99, 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (h.eyeBurst > 0.05) {
+            ctx.strokeStyle = `rgba(254, 240, 138, ${h.eyeBurst * 0.9})`;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(2, -99);
+            ctx.lineTo(22, -99);
+            ctx.stroke();
+
+            ctx.fillStyle = `rgba(239, 68, 68, ${h.eyeBurst * 0.65})`;
+            ctx.beginPath();
+            ctx.ellipse(11, -99, 10 + h.eyeBurst * 7, 5 + h.eyeBurst * 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Visor ruby-quartz X-Men klasik (dilepas & dibuang ke tanah saat LAST DROP)
+        if (h.visorOff < 0.99) {
+          const dropT = Math.min(1, h.visorOff);
+          const vx = 10 + dropT * 28;
+          const vy = -99 + Math.pow(dropT, 1.35) * 97;
+          const vRot = dropT * 1.65;
+          ctx.save();
+          ctx.translate(vx, vy);
+          ctx.rotate(vRot);
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 14 * (1 - dropT * 0.65);
+          const visorGrad = ctx.createLinearGradient(-13, -6, 13, 6);
+          visorGrad.addColorStop(0, "#7f1d1d");
+          visorGrad.addColorStop(0.5, "#ef4444");
+          visorGrad.addColorStop(1, "#fde047");
+          ctx.fillStyle = visorGrad;
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-13, -5.5);
+          ctx.lineTo(12, -5.5);
+          ctx.lineTo(14, 1.5);
+          ctx.lineTo(11, 6.2);
+          ctx.lineTo(-13, 5.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Lengan membidik / menembak / melepas kacamata / turun ke samping setelah LAST DROP
+        const shoulderX = 5;
+        const shoulderY = -75;
+        const upperLen = 19;
+        const foreLen = 19;
+        let elbowX = shoulderX + 14;
+        let elbowY = shoulderY - 6;
+        let handX = 11;
+        let handY = -98;
+
+        const postLastDrop = state.lastDropActive && (state.lastDropStage === "beam" || state.lastDropStage === "countdown" || state.lastDropStage === "explode");
+
+        if (postLastDrop) {
+          // Setelah visor dilepas & laser raksasa menyala: tangan langsung turun ke samping badan (tanpa lag)
+          elbowX = shoulderX + 6;
+          elbowY = shoulderY + 14;
+          handX = shoulderX + 10;
+          handY = shoulderY + 32;
+        } else if (h.handLift > 0.05) {
+          const dropT = Math.min(1, h.visorOff);
+          const targetX = dropT < 0.5 ? 14 : 26;
+          const targetY = dropT < 0.5 ? -97 : -84;
+          const dx = targetX - shoulderX;
+          const dy = targetY - shoulderY;
+          const dist = Math.max(0.001, Math.hypot(dx, dy));
+          const maxReach = upperLen + foreLen - 1.5;
+          const clampedDist = Math.min(dist, maxReach);
+          const ux = dx / dist;
+          const uy = dy / dist;
+          handX = shoulderX + ux * clampedDist;
+          handY = shoulderY + uy * clampedDist;
+
+          const midX = shoulderX + ux * (clampedDist * 0.52);
+          const midY = shoulderY + uy * (clampedDist * 0.52);
+          const perpX = -uy;
+          const perpY = ux;
+          const bend = Math.sqrt(Math.max(4, upperLen * upperLen - (clampedDist * 0.52) * (clampedDist * 0.52)));
+          elbowX = midX + perpX * bend * 0.65;
+          elbowY = midY + perpY * bend * 0.65;
+        } else {
+          // Posisi siaga/menembak: tangan menempel di sisi kacamata/visor Cyclops
+          elbowX = shoulderX + 13;
+          elbowY = shoulderY - 6;
+          handX = 9;
+          handY = -98;
+        }
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Lengan atas merah berotot (polygon bervolume, bukan garis tipis)
+        const drawArmoredLimb = (x1, y1, x2, y2, r1, r2, fillColor, strokeColor) => {
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          const nx = -Math.sin(ang);
+          const ny = Math.cos(ang);
+          ctx.fillStyle = fillColor;
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+          ctx.lineTo(x2 + nx * r2, y2 + ny * r2);
+          ctx.arc(x2, y2, r2, ang + Math.PI * 0.5, ang - Math.PI * 0.5, true);
+          ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
+          ctx.arc(x1, y1, r1, ang - Math.PI * 0.5, ang + Math.PI * 0.5, true);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        };
+
+        drawArmoredLimb(
+          shoulderX,
+          shoulderY,
+          elbowX,
+          elbowY,
+          8.5,
+          6.8,
+          h.hitFlash > 0 ? "#ffffff" : "#ef4444",
+          "#991b1b"
+        );
+        drawArmoredLimb(
+          elbowX,
+          elbowY,
+          handX,
+          handY,
+          6.8,
+          6.0,
+          h.hitFlash > 0 ? "#f1f5f9" : "#fde047",
+          "#ca8a04"
+        );
+
+        // Sendi siku & telapak tangan / jari kuning terang
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(elbowX, elbowY, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath();
+        ctx.arc(handX, handY, 6.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Jari-jari tipis mencengkeram pinggir visor
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(handX + 2, handY - 4);
+        ctx.lineTo(handX + 7, handY - 2);
+        ctx.moveTo(handX + 2, handY + 3);
+        ctx.lineTo(handX + 7, handY + 4);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      // Dr. Doom berdiri di tanah (berkaki dua, tidak melayang)
+      function drawDoom() {
+        const d = state.doom;
+        if (!d.alive) return;
+
+        ctx.save();
+        ctx.translate(d.x, d.y);
+
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 40, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const legH = 38;
+        drawArticulatedLeg(-12, -legH, d.walkPhase, legH, d.hitFlash > 0 ? "#fff" : "#1e293b", 18);
+        drawArticulatedLeg(12, -legH, d.walkPhase + Math.PI, legH, d.hitFlash > 0 ? "#fff" : "#1e293b", 18);
+
+        // Jubah hijau tua Dr. Doom
+        ctx.fillStyle = d.hitFlash > 0 ? "#fff" : "#14532d";
+        ctx.beginPath();
+        ctx.moveTo(-22, -88);
+        ctx.lineTo(22, -88);
+        ctx.lineTo(36, -16);
+        ctx.lineTo(-34, -16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Zirah dada baja & sabuk emas
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(-16, -86, 32, 42);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-18, -48, 36, 8);
+
+        // Lengan zirah baja Dr. Doom
+        const doomArmColor = d.hitFlash > 0 ? "#fff" : "#475569";
+        ctx.fillStyle = doomArmColor;
+        ctx.beginPath();
+        ctx.roundRect(-34, -84, 16, 42, 7);
+        ctx.roundRect(18, -84, 16, 42, 7);
+        ctx.fill();
+        ctx.fillStyle = "#166534";
+        ctx.beginPath();
+        ctx.ellipse(-26, -84, 11, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(26, -84, 11, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Topeng besi & tudung hijau
+        ctx.fillStyle = "#166534";
+        ctx.beginPath();
+        ctx.arc(0, -100, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(-9, -108, 18, 17);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(-6, -103, 5, 3);
+        ctx.fillRect(2, -103, 5, 3);
+
+        ctx.restore();
+      }
+
+      function drawVektor() {
+        const v = state.vektor;
+        if (!v.alive && v.dropOffset > 650) return;
+
+        ctx.save();
+        ctx.translate(v.x, v.y + v.dropOffset);
+
+        const platGrad = ctx.createLinearGradient(-72, 24, 72, 54);
+        platGrad.addColorStop(0, "#334155");
+        platGrad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = platGrad;
+        ctx.beginPath();
+        ctx.moveTo(-70, 28);
+        ctx.lineTo(70, 28);
+        ctx.lineTo(44, 54);
+        ctx.lineTo(-44, 54);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(192, 132, 252, 0.36)";
+        ctx.beginPath();
+        ctx.ellipse(0, 56, 44, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#451a03";
+        ctx.beginPath();
+        ctx.moveTo(-14, -34);
+        ctx.lineTo(14, -34);
+        ctx.lineTo(28, 28);
+        ctx.lineTo(-26, 28);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath();
+        ctx.arc(0, -47, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(-12, -48);
+        ctx.lineTo(-28, -55);
+        ctx.lineTo(-8, -59);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-12, -26);
+        ctx.lineTo(-34, -18);
+        ctx.lineTo(-46, -29);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Robot berkaki dua dengan sendi paha-lutut-kaki bergerak
+      function drawArticulatedLeg(hipX, hipY, phase, legLen, color, widthPx) {
+        const swing = Math.sin(phase) * 0.45;
+        const kneeShift = Math.cos(phase) * 5;
+        const kneeX = hipX + swing * 12;
+        const kneeY = hipY + legLen * 0.52;
+        const footX = hipX - swing * 10;
+        const footY = 0;
+
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.6)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(hipX - widthPx * 0.58, hipY);
+        ctx.lineTo(hipX + widthPx * 0.58, hipY);
+        ctx.lineTo(kneeX + widthPx * 0.5 + kneeShift * 0.25, kneeY);
+        ctx.lineTo(footX + widthPx * 0.62, footY);
+        ctx.lineTo(footX - widthPx * 0.62, footY);
+        ctx.lineTo(kneeX - widthPx * 0.5 + kneeShift * 0.25, kneeY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Pelindung lutut mekanis
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath();
+        ctx.roundRect(kneeX - widthPx * 0.35, kneeY - 6, widthPx * 0.7, 12, 3);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawRobot(r) {
+        ctx.save();
+        ctx.translate(r.x, r.y);
+
+        const legH = r.h * 0.36;
+        const hipY = -legH;
+        const legColor = r.hitFlash > 0 ? "#ffffff" : (r.type === 1 ? "#991b1b" : r.type === 2 ? "#166534" : "#94a3b8");
+        const legW = r.type === 3 ? 44 : r.type === 2 ? 30 : 20;
+
+        ctx.fillStyle = "rgba(0,0,0,0.56)";
+        ctx.beginPath();
+        ctx.ellipse(0, 4, r.w * 0.62, r.type === 3 ? 24 : 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawArticulatedLeg(-r.w * 0.23, hipY, r.walkPhase, legH, legColor, legW);
+        drawArticulatedLeg(r.w * 0.23, hipY, r.walkPhase + Math.PI, legH, legColor, legW);
+
+        // Lengan mekanis raksasa di sisi tubuh robot (tanpa deklarasi ganda)
+        const armW = r.type === 3 ? 64 : r.type === 2 ? 42 : 28;
+        const armH = r.h * 0.5;
+        ctx.fillStyle = r.hitFlash > 0 ? "#ffffff" : (r.type === 1 ? "#7f1d1d" : r.type === 2 ? "#14532d" : "#475569");
+        ctx.beginPath();
+        ctx.roundRect(-r.w * 0.62 - armW * 0.42, -r.h + 16, armW, armH, 12);
+        ctx.roundRect(r.w * 0.62 - armW * 0.58, -r.h + 16, armW, armH, 12);
+        ctx.fill();
+
+        if (r.type === 1) {
+          const g = ctx.createLinearGradient(-r.w * 0.45, -r.h, r.w * 0.45, hipY);
+          g.addColorStop(0, r.hitFlash > 0 ? "#fff" : "#ef4444");
+          g.addColorStop(1, r.hitFlash > 0 ? "#e2e8f0" : "#7f1d1d");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.roundRect(-r.w * 0.45, -r.h, r.w * 0.9, r.h - legH + 4, 9);
+          ctx.fill();
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(-r.w * 0.34, -r.h + 11, 12, 5);
+        } else if (r.type === 2) {
+          const g = ctx.createLinearGradient(-r.w * 0.5, -r.h, r.w * 0.5, hipY);
+          g.addColorStop(0, r.hitFlash > 0 ? "#fff" : "#22c55e");
+          g.addColorStop(1, r.hitFlash > 0 ? "#e2e8f0" : "#14532d");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.roundRect(-r.w * 0.5, -r.h, r.w, r.h - legH + 6, 11);
+          ctx.fill();
+          ctx.strokeStyle = "#86efac";
+          ctx.lineWidth = 4;
+          ctx.strokeRect(-r.w * 0.58, -r.h + 14, 11, r.h - legH - 18);
+        } else {
+          // Fase 3: Bos Putih raksasa, garis lampu biru neon, 2 meriam bahu, inti dada
+          const grad = ctx.createLinearGradient(-r.w * 0.5, -r.h, r.w * 0.5, hipY);
+          grad.addColorStop(0, r.hitFlash > 0 ? "#ffffff" : "#f8fafc");
+          grad.addColorStop(1, r.hitFlash > 0 ? "#e2e8f0" : "#64748b");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.roundRect(-r.w * 0.5, -r.h, r.w, r.h - legH + 10, 20);
+          ctx.fill();
+
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 4;
+          ctx.strokeRect(-r.w * 0.42, -r.h + 16, r.w * 0.84, r.h - legH - 22);
+
+          // Dua meriam bahu
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(-r.w * 0.72, -r.h - 14, 48, 18);
+          ctx.fillRect(-r.w * 0.62, -r.h - 32, 42, 16);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(-r.w * 0.78, -r.h - 11, 10, 12);
+          ctx.fillRect(-r.w * 0.68, -r.h - 29, 9, 10);
+
+          // Inti energi di dada (titik lemah kritis)
+          const pulse = 0.72 + 0.28 * Math.sin(state.time * 9);
+          ctx.shadowColor = "#38bdf8";
+          ctx.shadowBlur = 46;
+          ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
+          ctx.beginPath();
+          ctx.arc(0, -r.h * 0.58, 48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, -r.h * 0.58, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        const hpRatio = Math.max(0, r.hp / r.maxHp);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+        ctx.fillRect(-r.w * 0.45, -r.h - 26, r.w * 0.9, 6);
+        ctx.fillStyle = r.type === 1 ? "#ef4444" : r.type === 2 ? "#4ade80" : "#38bdf8";
+        ctx.fillRect(-r.w * 0.45, -r.h - 26, r.w * 0.9 * hpRatio, 6);
+
+        ctx.restore();
+      }
+
+      function drawLasers() {
+        for (const l of state.lasers) {
+          const alpha = Math.max(0, l.life / l.maxLife);
+          const dx = l.x2 - l.x1;
+          const dy = l.y2 - l.y1;
+          const angle = Math.atan2(dy, dx);
+          const perpX = -Math.sin(angle);
+          const perpY = Math.cos(angle);
+          const len = Math.hypot(dx, dy);
+
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          // Selubung plasma luar (merah-magenta)
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 32;
+          ctx.strokeStyle = `rgba(225, 29, 72, ${alpha * 0.42})`;
+          ctx.lineWidth = l.thickness * 2.65;
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+
+          // Gelombang plasma berdenyut di sekeliling sinar
+          ctx.shadowBlur = 14;
+          ctx.strokeStyle = `rgba(251, 146, 60, ${alpha * 0.72})`;
+          ctx.lineWidth = Math.max(1.5, l.thickness * 0.24);
+          ctx.beginPath();
+          const steps = 28;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const wave = Math.sin(t * 26 - state.time * 48) * (l.thickness * 0.58) * (1 - t * 0.25);
+            const px = l.x1 + dx * t + perpX * wave;
+            const py = l.y1 + dy * t + perpY * wave;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+
+          // Lapisan energi merah-emas
+          ctx.strokeStyle = `rgba(254, 202, 202, ${alpha * 0.92})`;
+          ctx.lineWidth = l.thickness * 0.95;
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+
+          // Inti plasma putih panas
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+          ctx.lineWidth = Math.max(2, l.thickness * 0.36);
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+
+          // Cincin plasma di pangkal tembakan (muzzle)
+          const ringR = l.thickness * (0.7 + 0.25 * Math.sin(state.time * 36));
+          ctx.strokeStyle = `rgba(254, 240, 138, ${alpha * 0.85})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(l.x1 + Math.cos(angle) * 6, l.y1 + Math.sin(angle) * 6, ringR * 0.45, ringR, angle, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Percikan plasma di sepanjang berkas
+          ctx.fillStyle = `rgba(254, 249, 195, ${alpha * 0.8})`;
+          for (let k = 1; k <= 5; k++) {
+            const t = ((state.time * 3.8 + k * 0.19) % 1);
+            const j = Math.sin(state.time * 55 + k * 9) * l.thickness * 0.45;
+            ctx.beginPath();
+            ctx.arc(l.x1 + dx * t + perpX * j, l.y1 + dy * t + perpY * j, Math.max(1.5, l.thickness * 0.16), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawEnemyShots() {
+        for (const s of state.enemyShots) {
+          ctx.save();
+          ctx.shadowColor = "#4ade80";
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = "#86efac";
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawParticles() {
+        for (const p of state.particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          if (p.debris) {
+            ctx.fillRect(-p.size * 0.5, -p.size * 0.5, p.size, p.size * 0.65);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawLastDropBeam() {
+        if (!state.lastDropActive) return;
+        if (state.lastDropStage === "beam" || state.lastDropStage === "countdown") {
+          const ox = state.hero.x + 26;
+          const oy = groundY - 98;
+          const pulse = 128 + Math.sin(state.time * 48) * 32;
+          const beamLen = width + 340;
+
+          ctx.save();
+          // Aura plasma luar & pusaran energi
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 92;
+          const outerGrad = ctx.createLinearGradient(0, oy - pulse * 1.35, 0, oy + pulse * 1.35);
+          outerGrad.addColorStop(0, "rgba(220, 38, 38, 0)");
+          outerGrad.addColorStop(0.2, "rgba(190, 24, 93, 0.45)");
+          outerGrad.addColorStop(0.42, "rgba(239, 68, 68, 0.85)");
+          outerGrad.addColorStop(0.5, "rgba(251, 146, 60, 0.95)");
+          outerGrad.addColorStop(0.58, "rgba(239, 68, 68, 0.85)");
+          outerGrad.addColorStop(0.8, "rgba(190, 24, 93, 0.45)");
+          outerGrad.addColorStop(1, "rgba(220, 38, 38, 0)");
+          ctx.fillStyle = outerGrad;
+          ctx.fillRect(ox, oy - pulse * 1.35, beamLen, pulse * 2.7);
+
+          // Cincin energi spiral di sepanjang sinar
+          ctx.strokeStyle = "rgba(255, 228, 230, 0.55)";
+          ctx.lineWidth = 2.6;
+          for (let s = 0; s < 8; s++) {
+            const sx = ox + ((state.time * 520 + s * (beamLen / 8)) % beamLen);
+            const sr = pulse * (0.45 + 0.25 * Math.sin(state.time * 16 + s));
+            ctx.beginPath();
+            ctx.ellipse(sx, oy, sr * 0.14, sr, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Filamen plasma berliku di dalam sinar raksasa
+          ctx.strokeStyle = "rgba(254, 240, 138, 0.92)";
+          ctx.lineWidth = 5;
+          for (let f = -2; f <= 2; f++) {
+            ctx.beginPath();
+            for (let x = 0; x <= beamLen; x += 36) {
+              const t = x / beamLen;
+              const yOff = f * (pulse * 0.24) + Math.sin(t * 20 - state.time * 48 + f * 1.7) * (pulse * 0.28);
+              if (x === 0) ctx.moveTo(ox + x, oy + yOff);
+              else ctx.lineTo(ox + x, oy + yOff);
+            }
+            ctx.stroke();
+          }
+
+          // Inti plasma putih-emas super terang
+          ctx.fillStyle = "rgba(254, 249, 195, 0.95)";
+          ctx.fillRect(ox, oy - pulse * 0.3, beamLen, pulse * 0.6);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(ox, oy - pulse * 0.14, beamLen, pulse * 0.28);
+
+          // Gelombang kejut di pangkal tembakan
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+          ctx.lineWidth = 5.5;
+          for (let r = 0; r < 3; r++) {
+            const rad = 30 + ((state.time * 200 + r * 38) % 120);
+            ctx.beginPath();
+            ctx.ellipse(ox + 18, oy, rad * 0.35, rad, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function updateHUD() {
+        const hpPct = Math.max(0, (state.hero.hp / state.hero.maxHp) * 100);
+        heroHpFill.style.width = `${hpPct}%`;
+        heroHpText.textContent = `${Math.ceil(state.hero.hp)} / ${state.hero.maxHp}`;
+
+        const waveHp = state.robots.reduce((sum, r) => sum + Math.max(0, r.hp), 0);
+        const wavePct = Math.min(100, (waveHp / state.phaseMaxHp) * 100);
+        waveHpFill.style.width = `${wavePct}%`;
+        waveHpText.textContent = `${Math.ceil(waveHp)}`;
+
+        const boss = state.robots.find((r) => r.type === 3);
+        const combinedBossHp = Math.max(0, (boss ? boss.hp : 0) + (state.doom.alive ? state.doom.hp : 0));
+        const combinedBossMax = Math.max(1, (boss ? boss.maxHp : 520) + state.doom.maxHp);
+        bossHpFill.style.width = `${Math.max(0, (combinedBossHp / combinedBossMax) * 100)}%`;
+        bossHpText.textContent = `${Math.ceil(combinedBossHp)}`;
+
+        scoreText.textContent = `${state.score}`;
+      }
+
+      function finishGame(title, subtitle) {
+        state.ended = true;
+        state.running = false;
+        btnFire.disabled = true;
+        btnLastDrop.disabled = true;
+        lbTop.classList.remove("active");
+        lbBottom.classList.remove("active");
+        endTitle.textContent = title;
+        endSubtitle.textContent = subtitle;
+        endOverlay.classList.remove("hidden");
+      }
+
+      function update(dt) {
+        state.lastDt = dt;
+        const timeScale = (state.lastDropActive && state.lastDropTimer < 2.2) ? 0.55 : 1.0;
+        const simDt = dt * timeScale;
+        state.time += simDt;
+
+        // Selalu perbarui partikel & efek layar meski LAST DROP sedang transisi akhir
+        for (const p of smokePuffs) {
+          p.x -= p.speed * simDt;
+          if (p.x + p.r < 0) {
+            p.x = width + p.r;
+            p.y = Math.random() * (groundY * 0.65);
+          }
+        }
+
+        for (const m of meteors) {
+          m.x -= m.speed * simDt;
+          m.y += m.speed * 0.62 * simDt;
+          if (m.x < -120 || m.y > groundY - 20) {
+            m.x = width * 0.35 + Math.random() * (width * 0.85);
+            m.y = -30 - Math.random() * 140;
+          }
+        }
+
+        for (const d of rainDrops) {
+          d.x -= d.speed * 0.26 * simDt;
+          d.y += d.speed * simDt;
+          if (d.y > height + 30 || d.x < -40) {
+            d.x = Math.random() * (width + 180);
+            d.y = -20 - Math.random() * 120;
+          }
+        }
+
+        for (const e of embers) {
+          e.y -= e.vy * simDt;
+          e.x += (e.drift + Math.sin(state.time * 2 + e.phase) * 16) * simDt;
+          if (e.y < -20) {
+            e.y = groundY + 12;
+            e.x = Math.random() * width;
+          }
+        }
+
+        updateScarf(dt, state.lastDropActive ? 2.4 : 0.4);
+
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.life -= simDt;
+          p.vy += p.gravity * simDt;
+          p.x += p.vx * simDt;
+          p.y += p.vy * simDt;
+          p.rot += p.vRot * simDt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        if (!state.running && !state.lastDropActive) return;
+
+        state.cooldown = Math.max(0, state.cooldown - dt);
+        state.beamTickTimer = Math.max(0, state.beamTickTimer - dt);
+        state.beamSoundTimer = Math.max(0, state.beamSoundTimer - dt);
+        state.hero.recoil = Math.max(0, state.hero.recoil - 45 * dt);
+        state.hero.muzzleFlash = Math.max(0, state.hero.muzzleFlash - 7 * dt);
+        state.hero.hitFlash = Math.max(0, state.hero.hitFlash - dt);
+        state.hero.flinch = Math.max(0, state.hero.flinch - 40 * dt);
+        state.phaseBannerTimer = Math.max(0, state.phaseBannerTimer - dt);
+
+        if (!state.ended && !state.lastDropActive && (state.autoFire || state.spaceHeld)) {
+          fireLaser();
+        }
+
+        // Dr. Doom berjalan pelan di tanah (tidak melayang)
+        if (state.doom.alive) {
+          state.doom.hitFlash = Math.max(0, state.doom.hitFlash - dt);
+          const targetX = Math.max(state.hero.x + 220, width * 0.89 - Math.sin(state.time * 0.6) * 40);
+          const dir = Math.sign(targetX - state.doom.x);
+          state.doom.x += dir * 18 * dt;
+          state.doom.walkPhase += dt * 4.2;
+        }
+
+        for (let i = state.lasers.length - 1; i >= 0; i--) {
+          state.lasers[i].life -= dt;
+          if (state.lasers[i].life <= 0) state.lasers.splice(i, 1);
+        }
+
+        // Urutan sinematik LAST DROP (~6 detik fase aksi + hitung mundur 5-1)
+        const easeOutCubic = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+        const easeInOutCubic = (x) => {
+          const t = Math.max(0, Math.min(1, x));
+          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        };
+
+        if (state.lastDropActive) {
+          state.lastDropTimer += dt;
+          const t = state.lastDropTimer;
+
+          if (t < 0.95) {
+            state.lastDropStage = "zoom_in";
+            const p = easeInOutCubic(t / 0.95);
+            state.camera.targetZoom = 1 + (2.25 - 1) * p;
+            state.camera.focusX = state.hero.x + 12;
+            state.camera.focusY = groundY - 98;
+            state.hero.handLift = easeOutCubic(t / 0.72);
+          } else if (t < 1.8) {
+            state.lastDropStage = "visor_off";
+            const p = easeInOutCubic((t - 0.95) / 0.85);
+            state.hero.visorOff = p;
+            state.hero.handLift = Math.max(0, 1 - easeOutCubic((t - 0.95) / 0.45));
+            state.hero.eyeBurst = easeOutCubic((t - 1.25) / 0.55);
+            state.shake = Math.max(state.shake, 8 * p);
+          } else if (t < 2.38) {
+            state.lastDropStage = "eye_burst";
+            state.hero.handLift = 0;
+            state.hero.eyeBurst = 1;
+            state.shake = Math.max(state.shake, 16);
+          } else if (t < 3.55) {
+            if (state.lastDropStage !== "beam") {
+              state.lastDropStage = "beam";
+              state.hero.handLift = 0;
+              AudioEngine.playLastDropRoar();
+              state.robots = [];
+              state.enemyShots = [];
+              if (state.doom.alive) {
+                state.doom.alive = false;
+                state.score += 2500;
+                spawnExplosion(state.doom.x, groundY - 52, 58, ["#22c55e", "#ef4444", "#facc15"]);
+              }
+              AudioEngine.playExplosion(2.2);
+            }
+          } else if (t < 8.45) {
+            state.lastDropStage = "countdown";
+            state.camera.targetZoom = 1.0;
+            const remain = Math.max(1, 5 - Math.floor((t - 3.45) / 1.0));
+            state.lastDropCountdown = remain;
+            state.redSkyAlpha = Math.min(1, (t - 3.45) / 4.2);
+            state.shake = Math.max(state.shake, 15 + (5 - remain) * 4);
+
+            if (remain < state.lastCountdownBeeped) {
+              state.lastCountdownBeeped = remain;
+              AudioEngine.playBeep(780, 0.16);
+              state.cracks.push({
+                x: 80 + Math.random() * (width - 160),
+                dx1: (Math.random() - 0.5) * 48,
+                dx2: (Math.random() - 0.5) * 95
+              });
+              spawnExplosion(Math.random() * width, groundY - 12, 16, ["#f97316", "#ef4444", "#fef08a"]);
+            }
+          } else if (t < 9.65) {
+            if (state.lastDropStage !== "explode") {
+              state.lastDropStage = "explode";
+              AudioEngine.playExplosion(2.7);
+              spawnExplosion(width * 0.5, height * 0.5, 130, ["#ffffff", "#fef08a", "#f97316", "#ef4444"]);
+            }
+            state.whiteoutAlpha = Math.min(1, (t - 8.45) / 0.85);
+            state.shake = 44;
+          } else {
+            state.lastDropActive = false;
+            state.camera.zoom = 1;
+            state.camera.targetZoom = 1;
+            finishGame("PLANET HANCUR", `Skor Akhir: ${state.score} • LAST DROP Tuntas`);
+          }
+
+          state.camera.zoom += (state.camera.targetZoom - state.camera.zoom) * Math.min(1, dt * 4.8);
+          state.shake = Math.max(0, state.shake - 12 * dt);
+          updateHUD();
+          return;
+        }
+
+        for (let i = state.robots.length - 1; i >= 0; i--) {
+          const r = state.robots[i];
+          r.hitFlash = Math.max(0, r.hitFlash - dt);
+
+          if (r.y < r.targetY) {
+            r.y = Math.min(r.targetY, r.y + 360 * dt);
+            if (r.y >= r.targetY) {
+              state.shake = Math.max(state.shake, 26);
+              AudioEngine.playExplosion(1.7);
+              spawnExplosion(r.x, groundY, 36, ["#e2e8f0", "#38bdf8", "#94a3b8"]);
+            }
+            continue;
+          }
+
+          if (r.x > state.hero.x + 88) {
+            r.x -= r.speed * dt;
+            r.walkPhase += dt * (r.speed * 0.16);
+          } else {
+            state.hero.hp = Math.max(0, state.hero.hp - (r.type === 3 ? 28 : 13) * dt);
+            state.hero.hitFlash = 0.08;
+            if (Math.random() < 0.15) state.shake = Math.max(state.shake, 6);
+          }
+
+          if (r.type >= 2) {
+            r.fireTimer -= dt;
+            if (r.fireTimer <= 0) {
+              r.fireTimer = r.type === 2 ? 3.1 : 2.4;
+              const startX = r.type === 3 ? r.x - r.w * 0.65 : r.x - r.w * 0.4;
+              const startY = r.type === 3 ? r.y - r.h - 4 : r.y - r.h * 0.55;
+              const dx = state.hero.x - startX;
+              const dy = (groundY - 58) - startY;
+              const dist = Math.hypot(dx, dy) || 1;
+              const spd = r.type === 3 ? 320 : 255;
+              state.enemyShots.push({
+                x: startX,
+                y: startY,
+                vx: (dx / dist) * spd,
+                vy: (dy / dist) * spd,
+                dmg: r.type === 3 ? 16 : 9
+              });
+            }
+          }
+        }
+
+        // Tembakan Dr. Doom saat di tanah
+        if (state.doom.alive && Math.random() < dt * 0.42) {
+          const startX = state.doom.x - 28;
+          const startY = groundY - 72;
+          const dx = state.hero.x - startX;
+          const dy = (groundY - 62) - startY;
+          const dist = Math.hypot(dx, dy) || 1;
+          state.enemyShots.push({
+            x: startX,
+            y: startY,
+            vx: (dx / dist) * 285,
+            vy: (dy / dist) * 285,
+            dmg: 11
+          });
+        }
+
+        for (let i = state.enemyShots.length - 1; i >= 0; i--) {
+          const s = state.enemyShots[i];
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          if (Math.hypot(s.x - state.hero.x, s.y - (groundY - 55)) < 34) {
+            state.hero.hp = Math.max(0, state.hero.hp - s.dmg);
+            state.hero.hitFlash = 0.22;
+            state.hero.flinch = 12;
+            spawnExplosion(s.x, s.y, 14, ["#4ade80", "#86efac", "#fff"]);
+            AudioEngine.playExplosion(0.65);
+            state.shake = Math.max(state.shake, 8);
+            state.enemyShots.splice(i, 1);
+            continue;
+          }
+          if (s.x < -40 || s.y > height + 40) state.enemyShots.splice(i, 1);
+        }
+
+        if (state.robots.length === 0 && !state.ended) {
+          if (state.phase < 3) {
+            state.phase += 1;
+            spawnPhaseRobots(state.phase);
+          } else {
+            // Mode Endless: lanjut ke loop berikutnya dengan skala HP & kecepatan meningkat
+            state.loopCount += 1;
+            state.phase = 1;
+            state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + 20);
+            spawnPhaseRobots(state.phase);
+          }
+        }
+
+        if (state.hero.hp <= 0 && !state.ended) {
+          spawnExplosion(state.hero.x, groundY - 50, 52, ["#ef4444", "#f97316", "#c084fc"]);
+          AudioEngine.playExplosion(1.7);
+          finishGame("JAGOAN GUGUR", `Pertahanan jebol. Skor Akhir: ${state.score}`);
+        }
+
+        state.shake = Math.max(0, state.shake - 26 * dt);
+        updateHUD();
+      }
+
+      function render() {
+        ctx.save();
+
+        const sx = (Math.random() - 0.5) * state.shake;
+        const sy = (Math.random() - 0.5) * state.shake;
+
+        if (state.camera.zoom !== 1) {
+          ctx.translate(width * 0.5 + sx, height * 0.5 + sy);
+          ctx.scale(state.camera.zoom, state.camera.zoom);
+          ctx.translate(-state.camera.focusX, -state.camera.focusY);
+        } else {
+          ctx.translate(sx, sy);
+        }
+
+        drawParallaxBackground();
+        drawAimGuide();
+        drawDoom();
+        for (const r of state.robots) drawRobot(r);
+        drawHero();
+        drawAtmosphereFX();
+        drawLasers();
+        drawLastDropBeam();
+        drawEnemyShots();
+        drawParticles();
+
+        ctx.restore();
+
+        if (state.phaseBannerTimer > 0 && !state.lastDropActive) {
+          const alpha = Math.min(1, state.phaseBannerTimer);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = "900 76px 'Inter', 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#0f172a";
+          ctx.fillText(state.phaseBannerText, width * 0.5 + 4, height * 0.36 + 4);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillText(state.phaseBannerText, width * 0.5, height * 0.36);
+          ctx.restore();
+        }
+
+        if (state.lastDropActive && state.lastDropStage === "countdown") {
+          ctx.save();
+          ctx.font = "900 152px 'Inter', 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 42;
+          ctx.fillStyle = "#fef08a";
+          ctx.fillText(String(state.lastDropCountdown), width * 0.5, height * 0.42);
+          ctx.restore();
+        }
+
+        if (state.whiteoutAlpha > 0) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${state.whiteoutAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        state.lastDt = dt;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
